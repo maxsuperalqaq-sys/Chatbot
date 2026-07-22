@@ -1,0 +1,46 @@
+"""
+debug_test3.py
+----------------
+Calls our REAL chatbot.py Conversation class directly (bypasses main.py's
+loop) and prints every raw chunk, including any reasoning_content field,
+so we can see exactly what the model sends back with our actual persona
+prompt.
+
+Run:
+    python debug_test3.py
+"""
+
+from dotenv import load_dotenv
+load_dotenv()
+
+from chatbot import Conversation, SYSTEM_PROMPT
+
+print(f"System prompt length: {len(SYSTEM_PROMPT)} characters\n")
+print("=== ACTUAL SYSTEM_PROMPT CONTENT ===")
+print(SYSTEM_PROMPT)
+print("=== END SYSTEM_PROMPT ===\n")
+
+conversation = Conversation()
+messages = conversation._build_messages("hi")
+
+print("=== RAW STREAM (using our actual client + our actual messages) ===")
+stream = conversation.client.chat.completions.create(
+    model=conversation.deployment,
+    messages=messages,
+    temperature=conversation.temperature,
+    max_completion_tokens=conversation.max_completion_tokens,
+    top_p=conversation.top_p,
+    stream=True,
+)
+
+chunk_count = 0
+for chunk in stream:
+    chunk_count += 1
+    if not chunk.choices:
+        print(f"chunk {chunk_count}: (no choices) usage={chunk.usage}")
+        continue
+    delta = chunk.choices[0].delta
+    reasoning = getattr(delta, "reasoning_content", None)
+    print(f"chunk {chunk_count}: content={delta.content!r} reasoning_content={reasoning!r} finish_reason={chunk.choices[0].finish_reason!r}")
+
+print(f"\nTotal chunks: {chunk_count}")
